@@ -85,42 +85,9 @@ elif [ -n "$PROFILE" ] && [ -d "/sys/module/$NAME/parameters" ]; then
   echo "[rock_oc_mt6789] legacy module loaded, profile $PROFILE ignored" > /dev/kmsg 2>/dev/null
 fi
 
-# A: FKM bind-mount trick — no rebuild, no policy->min change
-# bikin scaling_min_freq keliatan OC buat FKM, tapi min beneran tetap hemat
-# daemon kecil polling oc_is_oc tiap 2s
-(
-  mkdir -p /data/local/tmp 2>/dev/null
-  echo 0 > /data/local/tmp/fake_min0 2>/dev/null
-  echo 0 > /data/local/tmp/fake_min6 2>/dev/null
-  while true; do
-    if [ -f "/sys/module/$NAME_V2/parameters/oc_is_oc" ]; then
-      IS_OC=$(cat "/sys/module/$NAME_V2/parameters/oc_is_oc" 2>/dev/null)
-    else
-      # fallback legacy: cek cpu_oc_result ada OK?
-      IS_OC=$(cat "/sys/module/$NAME_V2/parameters/cpu_oc_result" 2>/dev/null | grep -qi '"status":"OK"' && echo 1 || echo 0)
-      [ -z "$IS_OC" ] && IS_OC=0
-    fi
-    if [ "$IS_OC" = "1" ]; then
-      LL=$(cat "/sys/module/$NAME_V2/parameters/cpu_ll_target_khz" 2>/dev/null)
-      BB=$(cat "/sys/module/$NAME_V2/parameters/cpu_b_target_khz" 2>/dev/null)
-      [ -n "$LL" ] && [ "$LL" != "0" ] && {
-        echo "$LL" > /data/local/tmp/fake_min0 2>/dev/null
-        if ! mountpoint -q /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq 2>/dev/null; then
-          mount --bind /data/local/tmp/fake_min0 /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq 2>/dev/null
-        fi
-      }
-      [ -n "$BB" ] && [ "$BB" != "0" ] && {
-        echo "$BB" > /data/local/tmp/fake_min6 2>/dev/null
-        if ! mountpoint -q /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq 2>/dev/null; then
-          mount --bind /data/local/tmp/fake_min6 /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq 2>/dev/null
-        fi
-      }
-    else
-      umount /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq 2>/dev/null
-      umount /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq 2>/dev/null
-    fi
-    sleep 2
-  done
-) &
+# Disable 500ms kernel guardian polling (event-driven cpufreq notifier stays active, preserves deep sleep)
+if [ -w "/sys/module/$NAME_V2/parameters/oc_guard_interval_ms" ]; then
+  echo 0 > "/sys/module/$NAME_V2/parameters/oc_guard_interval_ms" 2>/dev/null
+fi
 
-exit $?
+exit 0

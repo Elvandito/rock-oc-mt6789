@@ -921,7 +921,7 @@ static void cpu_guard_work_fn(struct work_struct *w){
 	guardian_check_one(cpu_b_rep_cpu,cpu_b_target_khz,g_b_orig_khz,g_b_have_orig,g_b_requested_min_khz);
 	mutex_unlock(&cpu_lock);
 rearm:
-	if(oc_guard_interval_ms && (g_ll_have_orig||g_b_have_orig||g_gpu_oc_active))
+	if(oc_guard_interval_ms && ((g_ll_have_orig && cpu_ll_target_khz) || (g_b_have_orig && cpu_b_target_khz) || g_gpu_oc_active))
 		queue_delayed_work(g_wq,&g_cpu_guard_work,msecs_to_jiffies(oc_guard_interval_ms));
 }
 
