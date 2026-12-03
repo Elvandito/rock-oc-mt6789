@@ -581,6 +581,10 @@ module_param(gpu_target_volt, uint, 0644);
 module_param(gpu_target_vsram, uint, 0644);
 module_param_string(gpu_oc_result, gpu_oc_result, sizeof(gpu_oc_result), 0444);
 
+extern bool oc_dry_run;
+extern unsigned int oc_auto_revert_ms;
+static bool oc_tie_min_to_max;
+
 static int gpu_oc_apply_set(const char *val, const struct kernel_param *kpp)
 {
 	int v, ret;
@@ -601,7 +605,6 @@ static int gpu_oc_apply_set(const char *val, const struct kernel_param *kpp)
 		return 0;
 	}
 	/* dry-run? */
-	extern bool oc_dry_run;
 	mutex_lock(&gpu_lock);
 	if (lazy_map_hw() < 0) {
 		snprintf(gpu_oc_result, sizeof(gpu_oc_result), "{\"status\":\"FAIL\",\"code\":%d,\"msg\":\"hw map\"}", OC_E_HW);
@@ -644,7 +647,6 @@ static int gpu_oc_apply_set(const char *val, const struct kernel_param *kpp)
 		 gpu_target_freq, gpu_target_volt, gpu_target_vsram,
 		 (sym_ged_g_working_table && *sym_ged_g_working_table)?"yes":"no");
 	/* arm auto-revert if configured */
-	extern unsigned int oc_auto_revert_ms;
 	if (oc_auto_revert_ms)
 		queue_delayed_work(g_wq, &g_auto_revert_work, msecs_to_jiffies(oc_auto_revert_ms));
 out:
@@ -820,7 +822,6 @@ static int cpu_oc_apply_set(const char *val,const struct kernel_param *kp)
 	if(atomic_read(&oc_suspended)){ snprintf(cpu_oc_result,sizeof(cpu_oc_result),"{\"status\":\"FAIL\",\"code\":%d,\"msg\":\"%s\"}",OC_E_SUSPEND,oc_err_str(OC_E_SUSPEND)); return 0; }
 	if(!oc_is_mt6789() && !oc_force_soc){ snprintf(cpu_oc_result,sizeof(cpu_oc_result),"{\"status\":\"FAIL\",\"code\":%d,\"msg\":\"%s\"}",OC_E_SOC,oc_err_str(OC_E_SOC)); return 0; }
 	if(oc_check_thermal()==-EAGAIN){ snprintf(cpu_oc_result,sizeof(cpu_oc_result),"{\"status\":\"FAIL\",\"code\":%d,\"msg\":\"%s\"}",OC_E_THERMAL,oc_err_str(OC_E_THERMAL)); return 0; }
-	extern bool oc_dry_run; extern unsigned int oc_auto_revert_ms;
 	mutex_lock(&cpu_lock);
 	if(oc_dry_run){
 		snprintf(cpu_oc_result,sizeof(cpu_oc_result),"{\"status\":\"DRYRUN\",\"msg\":\"would ll=%u b=%u\"}",cpu_ll_target_khz,cpu_b_target_khz);
