@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Rock OC MT6789</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="shell" id="app">
+  <!-- TOP BAR — industrial header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <button class="back-btn" id="navBackIndicator" type="button" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M15 18 L9 12 L15 6"/></svg>
+          <span id="navBackLabel">BACK</span>
+        </button>
+        <div class="wordmark static-rock" id="staticRock">
+          <span class="wordmark-kicker">HELIO G99 • MT6789</span>
+          <span class="wordmark-title">ROCK OC</span>
+        </div>
+        <h1 id="navTitle" hidden>ROCK OC</h1>
+      </div>
+      <div class="topbar-center">
+        <div class="status-pill" id="moduleStatus">
+          <span class="status-dot" id="statusDot"></span>
+          <span class="status-text" id="statusText">CHECKING</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="ver-badge">v1.0.0</span>
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="topbar-rule"></div>
+  </header>
+
+  <div class="content" id="content">
+    <main class="stack" id="mainStack">
+
+      <!-- HOME — bento dashboard -->
+      <section class="screen" id="screen-home" data-title="ROCK OC">
+        <div class="hero-meta">
+          <span class="mono-label">SYSTEM OVERVIEW — LIVE TELEMETRY 2.5S</span>
+          <span class="mono-label dim">TAP CARD TO CONFIGURE</span>
+        </div>
+
+        <div class="bento">
+          <!-- CPU CARD -->
+          <div class="panel home-card" id="homeCpuCard" data-push="screen-cpu-menu" role="button" tabindex="0">
+            <div class="panel-head">
+              <div class="panel-head-left">
+                <span class="chip chip-cpu">CPU</span>
+                <span class="brand-logo brand-logo-mediatek">MEDIATEK</span>
+              </div>
+              <svg class="panel-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M9 6 L15 12 L9 18"/></svg>
+            </div>
+            <div class="panel-body">
+              <div class="identity">
+                <strong id="cpuBrandName">HELIO G99</strong>
+                <small id="cpuBrandModel">MT6789</small>
+              </div>
+              <div class="kv-grid home-stats">
+                <div class="kv"><span class="kv-k">LITTLE</span><span class="kv-v" id="homeCpuLL">—</span></div>
+                <div class="kv"><span class="kv-k">BIG</span><span class="kv-v" id="homeCpuB">—</span></div>
+                <div class="kv kv-accent"><span class="kv-k">STATE</span><span class="kv-v" id="homeCpuStatus">—</span></div>
+              </div>
+            </div>
+            <div class="panel-foot mono" id="cpuInfoFoot"></div>
+          </div>
+
+          <!-- GPU CARD -->
+          <div class="panel home-card" id="homeGpuCard" data-push="screen-gpu-menu" role="button" tabindex="0">
+            <div class="panel-head">
+              <div class="panel-head-left">
+                <span class="chip chip-gpu">GPU</span>
+                <span class="brand-logo brand-logo-arm">arm</span>
+              </div>
+              <svg class="panel-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M9 6 L15 12 L9 18"/></svg>
+            </div>
+            <div class="panel-body">
+              <div class="identity">
+                <strong id="gpuBrandName">MALI-G57</strong>
+                <small id="gpuBrandArch">VALHALL</small>
+              </div>
+              <div class="kv-grid home-stats">
+                <div class="kv"><span class="kv-k">FREQ</span><span class="kv-v" id="homeGpuFreq">—</span></div>
+                <div class="kv"><span class="kv-k">VOLT</span><span class="kv-v" id="homeGpuVolt">—</span></div>
+                <div class="kv kv-accent"><span class="kv-k">STATE</span><span class="kv-v" id="homeGpuStatus">—</span></div>
+              </div>
+            </div>
+            <div class="panel-foot mono" id="gpuInfoFoot"></div>
+          </div>
+        </div>
+
+        <div class="disclaimer">
+          <span class="dot"></span>
+          <p>Numbers are live. OC status is derived from kernel params, not slider position. If it says OC ACTIVE, it is.</p>
+        </div>
+      </section>
+
+      <!-- CPU MENU — command list -->
+      <section class="screen" id="screen-cpu-menu" data-title="CPU" hidden>
+        <div class="section-lead">
+          <h2>CPU</h2>
+          <p class="mono dim">Choose operation. Overclock patches LUT idx0. Control writes cpufreq sysfs.</p>
+        </div>
+        <div class="cmd-list">
+          <button class="cmd" data-push="screen-cpu-oc" type="button">
+            <span class="cmd-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+            <span class="cmd-main"><span class="cmd-title">OVERCLOCK</span><span class="cmd-desc">LITTLE / BIG target freq • transactional</span></span>
+            <span class="cmd-arrow">→</span>
+          </button>
+          <button class="cmd" data-push="screen-cpu-control" type="button">
+            <span class="cmd-icon alt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span>
+            <span class="cmd-main"><span class="cmd-title">CONTROL</span><span class="cmd-desc">Governor • scaling_min/max</span></span>
+            <span class="cmd-arrow">→</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- GPU MENU -->
+      <section class="screen" id="screen-gpu-menu" data-title="GPU" hidden>
+        <div class="section-lead">
+          <h2>GPU</h2>
+          <p class="mono dim">Mali working_table idx0 patch + FHCTL PLL. Voltage linked to vsram.</p>
+        </div>
+        <div class="cmd-list">
+          <button class="cmd" data-push="screen-gpu-oc" type="button">
+            <span class="cmd-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+            <span class="cmd-main"><span class="cmd-title">OVERCLOCK</span><span class="cmd-desc">Freq • Volt • VSRAM — verified</span></span>
+            <span class="cmd-arrow">→</span>
+          </button>
+          <button class="cmd" data-push="screen-gpu-control" type="button">
+            <span class="cmd-icon alt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span>
+            <span class="cmd-main"><span class="cmd-title">CONTROL</span><span class="cmd-desc">Power policy • upbound/boost</span></span>
+            <span class="cmd-arrow">→</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- CPU OC -->
+      <section class="screen" id="screen-cpu-oc" data-title="CPU OC" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <span class="chip">CPU OC</span>
+            <span class="mono dim">SVS AUTO • HARD CAP 3.2 GHz • +60% STOCK</span>
+          </div>
+          <div class="panel-body stack-fields">
+            <div class="field">
+              <div class="field-head">
+                <label for="cpuLL">LITTLE CLUSTER</label>
+                <span class="field-val"><span id="cpuLLOut">2000</span> MHz</span>
+              </div>
+              <input type="range" id="cpuLLSlider" min="2000" max="2600" step="10" value="2000" />
+              <div class="field-row">
+                <input type="number" id="cpuLL" min="2000" max="2600" step="10" value="2000" />
+                <span class="unit" id="cpuLLRange">2000–2600 MHz</span>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="cpuB">BIG CLUSTER</label>
+                <span class="field-val"><span id="cpuBOut">2200</span> MHz</span>
+              </div>
+              <input type="range" id="cpuBSlider" min="2200" max="2600" step="10" value="2200" />
+              <div class="field-row">
+                <input type="number" id="cpuB" min="2200" max="2600" step="10" value="2200" />
+                <span class="unit" id="cpuBRange">2200–2600 MHz</span>
+              </div>
+            </div>
+          </div>
+          <div class="panel-foot mono">No explicit voltage. SVS owns it. Kernel clamps to stock +60%. Write LUT → verify → update QoS.</div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="cpuRestoreBtn">RESTORE STOCK</button>
+            <button class="btn btn-primary" id="cpuApplyBtn">APPLY</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GPU OC -->
+      <section class="screen" id="screen-gpu-oc" data-title="GPU OC" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <span class="chip">GPU OC</span>
+            <span class="mono dim">IDX0 ONLY • TX VERIFIED • FHCTL+PLL</span>
+          </div>
+          <div class="panel-body stack-fields">
+            <div class="field">
+              <div class="field-head">
+                <label for="gpuFreq">TARGET FREQ</label>
+                <span class="field-val"><span id="gpuFreqOut">1100</span> MHz</span>
+              </div>
+              <input type="range" id="gpuFreqSlider" min="1100" max="1750" step="5" value="1100" />
+              <div class="field-row">
+                <input type="number" id="gpuFreq" min="1100" max="1750" step="5" value="1100" />
+                <span class="unit" id="gpuFreqRange">1100–1750 MHz</span>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="gpuVolt">TARGET VOLT</label>
+                <span class="field-val"><span id="gpuVoltOut">775.00</span> mV</span>
+              </div>
+              <input type="range" id="gpuVoltSlider" min="775" max="1000" step="1" value="775" />
+              <div class="field-row">
+                <input type="number" id="gpuVolt" min="775" max="1000" step="1" value="775" />
+                <span class="unit" id="gpuVoltRange">775–1000 mV</span>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="gpuVsram">VSRAM</label>
+                <span class="field-val"><span id="gpuVsramOut">775.00</span> mV</span>
+              </div>
+              <div class="field-row">
+                <input type="number" id="gpuVsram" min="775" max="1000" value="775" readonly />
+                <span class="unit">MIRRORS VOLT</span>
+              </div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="gpuRestoreBtn">RESTORE</button>
+            <button class="btn btn-primary" id="gpuApplyBtn">APPLY</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- CPU CONTROL -->
+      <section class="screen" id="screen-cpu-control" data-title="CPU CTRL" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <span class="chip">LITTLE</span>
+            <span class="mono dim">POLICY0 • SCALING_*</span>
+          </div>
+          <div class="panel-body stack-fields">
+            <div class="field">
+              <div class="field-head">
+                <label for="cpuLittleGov">GOVERNOR</label>
+                <span class="field-val mono" id="cpuLittleGovCurrent">—</span>
+              </div>
+              <select id="cpuLittleGov" class="select-native" tabindex="-1" aria-hidden="true"></select>
+              <button type="button" class="select-trigger" id="cpuLittleGovTrigger" data-for="cpuLittleGov" aria-haspopup="listbox">
+                <span class="select-trigger-value" id="cpuLittleGovTriggerValue">—</span>
+                <svg class="select-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M7 10 L12 15 L17 10"/></svg>
+              </button>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="cpuLittleMax">MAX FREQ</label>
+                <span class="field-val mono" id="cpuLittleMaxCurrent">—</span>
+              </div>
+              <select id="cpuLittleMax" class="select-native" tabindex="-1" aria-hidden="true"></select>
+              <button type="button" class="select-trigger" id="cpuLittleMaxTrigger" data-for="cpuLittleMax" aria-haspopup="listbox">
+                <span class="select-trigger-value" id="cpuLittleMaxTriggerValue">—</span>
+                <svg class="select-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M7 10 L12 15 L17 10"/></svg>
+              </button>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="cpuLittleMin">MIN FREQ</label>
+                <span class="field-val mono" id="cpuLittleMinCurrent">—</span>
+              </div>
+              <select id="cpuLittleMin" class="select-native" tabindex="-1" aria-hidden="true"></select>
+              <button type="button" class="select-trigger" id="cpuLittleMinTrigger" data-for="cpuLittleMin" aria-haspopup="listbox">
+                <span class="select-trigger-value" id="cpuLittleMinTriggerValue">—</span>
+                <svg class="select-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M7 10 L12 15 L17 10"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <span class="chip">BIG</span>
+            <span class="mono dim">POLICY6 • SCALING_*</span>
+          </div>
+          <div class="panel-body stack-fields">
+            <div class="field">
+              <div class="field-head">
+                <label for="cpuBigGov">GOVERNOR</label>
+                <span class="field-val mono" id="cpuBigGovCurrent">—</span>
+              </div>
+              <select id="cpuBigGov" class="select-native" tabindex="-1" aria-hidden="true"></select>
+              <button type="button" class="select-trigger" id="cpuBigGovTrigger" data-for="cpuBigGov" aria-haspopup="listbox">
+                <span class="select-trigger-value" id="cpuBigGovTriggerValue">—</span>
+                <svg class="select-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M7 10 L12 15 L17 10"/></svg>
+              </button>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="cpuBigMax">MAX FREQ</label>
+                <span class="field-val mono" id="cpuBigMaxCurrent">—</span>
+              </div>
+              <select id="cpuBigMax" class="select-native" tabindex="-1" aria-hidden="true"></select>
+              <button type="button" class="select-trigger" id="cpuBigMaxTrigger" data-for="cpuBigMax" aria-haspopup="listbox">
+                <span class="select-trigger-value" id="cpuBigMaxTriggerValue">—</span>
+                <svg class="select-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M7 10 L12 15 L17 10"/></svg>
+              </button>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="cpuBigMin">MIN FREQ</label>
+                <span class="field-val mono" id="cpuBigMinCurrent">—</span>
+              </div>
+              <select id="cpuBigMin" class="select-native" tabindex="-1" aria-hidden="true"></select>
+              <button type="button" class="select-trigger" id="cpuBigMinTrigger" data-for="cpuBigMin" aria-haspopup="listbox">
+                <span class="select-trigger-value" id="cpuBigMinTriggerValue">—</span>
+                <svg class="select-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M7 10 L12 15 L17 10"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- GPU CONTROL -->
+      <section class="screen" id="screen-gpu-control" data-title="GPU CTRL" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <span class="chip">GPU CTRL</span>
+            <span class="mono dim">GED • POWER_POLICY / UPBOUND / BOOST</span>
+          </div>
+          <div class="panel-body stack-fields">
+            <div class="field">
+              <div class="field-head">
+                <label for="gpuGov">GOVERNOR</label>
+                <span class="field-val mono" id="gpuGovCurrent">—</span>
+              </div>
+              <select id="gpuGov" class="select-native" tabindex="-1" aria-hidden="true"></select>
+              <button type="button" class="select-trigger" id="gpuGovTrigger" data-for="gpuGov" aria-haspopup="listbox">
+                <span class="select-trigger-value" id="gpuGovTriggerValue">—</span>
+                <svg class="select-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M7 10 L12 15 L17 10"/></svg>
+              </button>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="gpuMaxFreq">MAX FREQ</label>
+                <span class="field-val mono" id="gpuMaxFreqCurrent">—</span>
+              </div>
+              <select id="gpuMaxFreq" class="select-native" tabindex="-1" aria-hidden="true"></select>
+              <button type="button" class="select-trigger" id="gpuMaxFreqTrigger" data-for="gpuMaxFreq" aria-haspopup="listbox">
+                <span class="select-trigger-value" id="gpuMaxFreqTriggerValue">—</span>
+                <svg class="select-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M7 10 L12 15 L17 10"/></svg>
+              </button>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="gpuMinFreq">MIN FREQ</label>
+                <span class="field-val mono" id="gpuMinFreqCurrent">—</span>
+              </div>
+              <select id="gpuMinFreq" class="select-native" tabindex="-1" aria-hidden="true"></select>
+              <button type="button" class="select-trigger" id="gpuMinFreqTrigger" data-for="gpuMinFreq" aria-haspopup="listbox">
+                <span class="select-trigger-value" id="gpuMinFreqTriggerValue">—</span>
+                <svg class="select-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M7 10 L12 15 L17 10"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="picker-overlay" id="pickerOverlay" hidden>
+  <div class="picker-backdrop" id="pickerBackdrop"></div>
+  <div class="picker-sheet" id="pickerSheet" role="listbox">
+    <div class="picker-handle"></div>
+    <div class="picker-title" id="pickerTitle"></div>
+    <div class="picker-list" id="pickerList"></div>
+    <button type="button" class="picker-cancel" id="pickerCancel">CANCEL</button>
+  </div>
+</div>
+
+<script>
+// shim: keep backend (app.js) untouched but redirect legacy sysfs path to rock_oc_mt6789
+// app.js hardcodes /sys/module/overclock_mt6789 — new module is rock_oc_mt6789
+// this wrapper translates every ksu.exec cmd string so UI works without editing app.js
+(function(){
+  var ROCK='/sys/module/rock_oc_mt6789', LEG='/sys/module/overclock_mt6789';
+  var BASE_ROCK='/data/adb/modules/rock_oc_mt6789', BASE_LEG='/data/adb/modules/mt6789';
+  function wrap(orig){
+    return function(cmd,a,b){
+      if(typeof cmd==='string'){
+        // translate legacy -> rock
+        if(cmd.indexOf(LEG)!==-1) cmd=cmd.split(LEG).join(ROCK);
+        if(cmd.indexOf(BASE_LEG)!==-1) cmd=cmd.split(BASE_LEG).join(BASE_ROCK);
+        // moduleLoaded check: "test -d /sys/module/overclock_mt6789" -> also allow rock
+        // after translation it already becomes rock, so detection works
+      }
+      return orig.call(this, cmd,a,b);
+    };
+  }
+  function patch(){
+    if(window.ksu && window.ksu.exec && !window.ksu.exec.__shim){
+      var o=window.ksu.exec.bind(window.ksu); var w=wrap(o); w.__shim=true; window.ksu.exec=w;
+    }
+    if(window.exec && !window.exec.__shim && typeof window.exec==='function'){
+      try{ var o2=window.exec.bind(window); var w2=wrap(o2); w2.__shim=true; window.exec=w2; }catch(e){}
+    }
+  }
+  patch(); setInterval(patch, 400);
+})();
+</script>
+<script src="app.js"></script>
+<script>
+(() => {
+  'use strict';
+  const navBackIndicator = document.getElementById('navBackIndicator');
+  const navTitle = document.getElementById('navTitle');
+  const content = document.getElementById('content');
+  const themeToggle = document.getElementById('themeToggle');
+  function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('overclock-theme', theme);
+    const isDark = theme === 'dark';
+    themeToggle.innerHTML = isDark
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`;
+  }
+  const saved = localStorage.getItem('overclock-theme') || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  setTheme(saved);
+  themeToggle.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+    setTheme(cur === 'dark' ? 'light' : 'dark');
+  });
+  const stackHistory = ['screen-home'];
+  let isAnimating = false;
+  let animationTimer = null;
+  const staticRock = document.getElementById('staticRock');
+  function applyTitle(el) {
+    navTitle.textContent = el.dataset.title || 'ROCK OC';
+    navBackIndicator.hidden = (el.id === 'screen-home');
+    if(staticRock) staticRock.hidden = (el.id !== 'screen-home');
+  }
+  function finishAnimation(screen) {
+    if (animationTimer) clearTimeout(animationTimer);
+    const complete = () => {
+      if (animationTimer) clearTimeout(animationTimer);
+      screen.removeEventListener('animationend', onAnimationEnd);
+      screen.classList.remove('entering', 'entering-back');
+      isAnimating = false;
+      animationTimer = null;
+      if (screen.id === 'screen-home' && window.homeRefresh) window.homeRefresh.start();
+    };
+    const onAnimationEnd = (event) => {
+      if (event.target === screen && event.animationName) complete();
+    };
+    screen.addEventListener('animationend', onAnimationEnd, { once: true });
+    animationTimer = setTimeout(complete, 700);
+  }
+  function showScreen(id, isPush) {
+    const current = document.querySelector('#mainStack .screen:not([hidden])');
+    const next = document.getElementById(id);
+    if (!next || (current && current.id === id)) return;
+    isAnimating = true;
+    if (current) {
+      if (current.id === 'screen-home' && window.homeRefresh) window.homeRefresh.stop();
+      if ((current.id === 'screen-cpu-control' || current.id === 'screen-gpu-control') && window.controlsRefresh) {
+        window.controlsRefresh.stop();
+      }
+    }
+    document.querySelectorAll('#mainStack .screen').forEach(screen => {
+      screen.hidden = true;
+      screen.classList.remove('entering', 'entering-back');
+    });
+    next.hidden = false;
+    next.classList.add(isPush ? 'entering' : 'entering-back');
+    applyTitle(next);
+    if (isPush) {
+      stackHistory.push(id);
+      window.history.pushState({ screen: id }, '');
+    }
+    if ((id === 'screen-cpu-control' || id === 'screen-gpu-control') && window.controlsRefresh) {
+      window.controlsRefresh.start();
+    }
+    if (isPush) content.scrollTop = 0;
+    finishAnimation(next);
+  }
+  function goBack() {
+    if (stackHistory.length <= 1 || isAnimating) return;
+    window.history.back();
+  }
+  navBackIndicator.addEventListener('click', goBack);
+  document.querySelectorAll('[data-push]').forEach(el => {
+    el.addEventListener('click', () => showScreen(el.dataset.push, true));
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        showScreen(el.dataset.push, true);
+      }
+    });
+  });
+  const SWIPE_EXCLUDE_SELECTOR = 'input[type="range"], input[type="number"], select, .adv-select, button, a';
+  let startX = 0, startY = 0, isSwiping = false, swipeLocked = false;
+  content.addEventListener('touchstart', (e) => {
+    if (isAnimating || stackHistory.length <= 1) return;
+    const t = e.touches[0];
+    startX = t.clientX; startY = t.clientY; isSwiping = false;
+    swipeLocked = !!(e.target.closest && e.target.closest(SWIPE_EXCLUDE_SELECTOR));
+  }, { passive: true });
+  content.addEventListener('touchmove', (e) => {
+    if (swipeLocked || !startX || isAnimating || stackHistory.length <= 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - startX, dy = t.clientY - startY;
+    if (dx > 18 && dx > Math.abs(dy) * 1.15) { isSwiping = true; e.preventDefault(); }
+  }, { passive: false });
+  content.addEventListener('touchend', () => {
+    if (!swipeLocked && isSwiping && !isAnimating) goBack();
+    startX = 0; startY = 0; swipeLocked = false; isSwiping = false;
+  }, { passive: true });
+  window.addEventListener('popstate', (event) => {
+    const state = event.state;
+    if (state && state.screen) {
+      const idx = stackHistory.indexOf(state.screen);
+      if (idx !== -1) { stackHistory.length = idx + 1; showScreen(state.screen, false); }
+      return;
+    }
+    if (stackHistory.length > 1) {
+      stackHistory.pop();
+      showScreen(stackHistory[stackHistory.length - 1], false);
+    }
+  });
+  window.history.replaceState({ screen: 'screen-home' }, '');
+  applyTitle(document.getElementById('screen-home'));
+  navBackIndicator.hidden = true;
+  document.querySelectorAll('#mainStack .screen').forEach(screen => {
+    screen.hidden = (screen.id !== 'screen-home');
+    screen.classList.remove('entering', 'entering-back');
+  });
+  content.scrollTop = 0;
+  window.appNav = { showScreen, goBack };
+})();
+</script>
+</body>
+</html>

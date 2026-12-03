@@ -1,0 +1,14 @@
+config ROCK_OC_MT6789
+	tristate "Rock OC MT6789 — Helio G99 Performance Engine (standalone)"
+	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on CPU_FREQ && THERMAL
+	select PM_QOS
+	help
+	  Rock OC MT6789 v1 — standalone Helio G99 GPU+CPU overclock.
+	  Transactional working_table + LUT patch:
+	    * SoC guard (refuse on non-MT6789)
+	    * per-subsystem locks + event-driven guardian
+	    * thermal guard + 60% stock cap + hard 3.2 GHz ceiling
+	    * auto-revert watchdog + dry_run
+	    * debugfs /sys/kernel/debug/rock_oc_mt6789/
+	  Project mandiri.
