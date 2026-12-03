@@ -1,7 +1,9 @@
 (() => {
   'use strict';
 
-  const PARAMS = '/sys/module/overclock_mt6789/parameters';
+  const PARAMS_V2 = '/sys/module/rock_oc_mt6789/parameters';
+  const PARAMS_LEGACY = '/sys/module/overclock_mt6789/parameters';
+  let PARAMS = PARAMS_V2;
   let cbSeq = 0;
 
   function findBridge() {
@@ -92,9 +94,24 @@
     const r = await ksuExec(`echo ${value} > ${path} 2>&1`);
     return r.errno === 0;
   }
+  async function readBatch(paths) {
+    if (!paths.length) return [];
+    const sep = '<<<ROCK_SEP>>>';
+    const cmd = paths.map(p => `cat '${p}' 2>/dev/null; printf '\\n${sep}\\n'`).join('; ');
+    const r = await ksuExec(cmd);
+    if (r.errno !== 0 && !r.stdout) return paths.map(() => null);
+    const parts = r.stdout.split(sep);
+    return paths.map((_, i) => {
+      const s = parts[i] != null ? parts[i].trim() : '';
+      return s.length ? s : null;
+    });
+  }
   async function moduleLoaded() {
-    const r = await ksuExec(`test -d ${PARAMS} && echo yes || echo no`);
-    return r.errno === 0 && r.stdout.trim() === 'yes';
+    const r = await ksuExec(`if [ -d ${PARAMS_V2} ]; then echo v2; elif [ -d ${PARAMS_LEGACY} ]; then echo v1; else echo no; fi`);
+    const out = r.errno === 0 ? r.stdout.trim() : 'no';
+    if (out === 'v2') { PARAMS = PARAMS_V2; return true; }
+    if (out === 'v1') { PARAMS = PARAMS_LEGACY; return true; }
+    return false;
   }
 
 
@@ -104,15 +121,14 @@
     if (!els.cpuBrandName || !els.cpuBrandModel) return;
 
     const r = await ksuExec(`
-      printf 'PROPS=\\n'; getprop 2>/dev/null;
-      printf '\\nSOC=\\n';
-      for f in /sys/devices/soc0/soc_id /sys/devices/soc0/family /sys/devices/soc0/machine /sys/devices/system/soc/soc0/soc_id /sys/devices/system/soc/soc0/family /sys/devices/system/soc/soc0/machine; do [ -r "$f" ] && { printf '%s=' "$f"; cat "$f" 2>/dev/null; printf '\\n'; }; done;
+      printf 'PROPS=\\n';
+      for k in ro.soc.model ro.soc.manufacturer ro.mediatek.platform ro.vendor.mediatek.platform ro.board.platform ro.product.board ro.hardware; do
+        v=$(getprop "$k" 2>/dev/null); [ -n "$v" ] && printf '[%s]: [%s]\\n' "$k" "$v";
+      done;
       printf '\\nDT_MODEL='; tr '\\0' '\\n' < /proc/device-tree/model 2>/dev/null;
       printf '\\nDT_COMPATIBLE='; tr '\\0' '\\n' < /proc/device-tree/compatible 2>/dev/null;
-      printf '\\nCPUINFO=\\n'; cat /proc/cpuinfo 2>/dev/null
+      printf '\\nCPUINFO=\\n'; cat /proc/cpuinfo 2>/dev/null;
       printf '\\nARCH=\\n'; uname -m 2>/dev/null
-      getprop ro.product.cpu.abi 2>/dev/null
-      getprop ro.product.cpu.abilist 2>/dev/null
     `);
     if (r.errno !== 0 || !r.stdout) return;
 
@@ -163,52 +179,36 @@
 
   async function detectGpuInfo() {
     if (!els.gpuInfoFoot || !els.gpuBrandName) return;
-    const r = await ksuExec(`
-      printf 'SF=\\n'; dumpsys SurfaceFlinger 2>/dev/null | grep -i -m5 -E 'GLES:|GL_RENDERER|renderer|gpu';
-      printf '\\nPROP=\\n'; getprop 2>/dev/null | grep -Ei 'gpu|mali|panfrost|valhall|bifrost|utgard|gles|egl';
-      printf '\\nSYS=\\n';
-      for f in /sys/module/mali/version /sys/module/mali/uevent /sys/module/panfrost/uevent /sys/class/misc/mali0/uevent /sys/class/misc/mali0/device/uevent /sys/devices/platform/soc/*mali*/uevent /sys/devices/platform/soc/*gpu*/uevent; do [ -r "$f" ] && { printf '%s=' "$f"; cat "$f" 2>/dev/null; printf '\\n'; }; done;
-      printf '\\nDEV=\\n';
-      for f in /proc/device-tree/compatible /proc/device-tree/model; do [ -r "$f" ] && { printf '%s=' "$f"; tr '\\0' ' ' < "$f" 2>/dev/null; printf '\\n'; }; done
-    `);
-    if (r.errno !== 0 || !r.stdout) return;
-    const raw = r.stdout;
-
-    const glesMatch = raw.match(/^GLES:\s*([^,\n]+),\s*([^,\n]+),\s*(OpenGL ES\s+[0-9.]+(?:\s+[^\n]+)?)\s*$/im);
-    let gpuName = glesMatch ? glesMatch[2].trim() : '';
-    let glVersion = glesMatch ? glesMatch[3].trim() : '';
-    const shortGl = glVersion.match(/^(OpenGL ES\s+[0-9]+(?:\.[0-9]+)?)(?:\s+(v\d+\.r\d+(?:p\d+)?))?/i);
-    if (shortGl) glVersion = shortGl[1] + (shortGl[2] ? ` ${shortGl[2]}` : '');
-    let vendor = glesMatch ? glesMatch[1].trim() : '';
+    let gpuName = '';
+    let vendor = '';
+    let glVersion = '';
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+      if (gl) {
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        if (dbg) {
+          gpuName = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '').trim();
+          vendor = String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) || '').trim();
+        }
+        glVersion = String(gl.getParameter(gl.VERSION) || '').trim();
+      }
+    } catch (e) {}
 
     if (!gpuName) {
-      const rendererPatterns = [
-        /GL_RENDERER[^:]*:\s*([^\n]+)/i,
-        /renderer[^:]*:\s*([^\n]+)/i,
-        /(?:Mali[-_ ]|Adreno\s+|PowerVR\s+)[^,\n]+/i,
-      ];
-      for (const re of rendererPatterns) {
-        const m = raw.match(re);
-        if (!m) continue;
-        gpuName = (m[1] || m[0]).trim();
-        if (gpuName) break;
-      }
-    }
-
-    if (!vendor) {
-      const vendorMatch = raw.match(/GLES:\s*([^,\n]+)/i);
-      vendor = vendorMatch ? vendorMatch[1].trim() : '';
-    }
-
-    if (!glVersion) {
-      const glMatch = raw.match(/OpenGL ES\s+([0-9]+(?:\.[0-9]+)?)(?:\s+(v\d+\.r\d+(?:p\d+)?))?/i);
-      if (glMatch) {
-        glVersion = `OpenGL ES ${glMatch[1]}${glMatch[2] ? ` ${glMatch[2]}` : ''}`;
+      const r = await ksuExec(`
+        for f in /sys/module/mali/version /sys/class/misc/mali0/device/uevent /proc/device-tree/compatible; do
+          [ -r "$f" ] && { tr '\\0' ' ' < "$f" 2>/dev/null; printf '\\n'; };
+        done
+      `);
+      if (r.errno === 0 && r.stdout) {
+        const m = r.stdout.match(/(?:Mali[-_ ]|Adreno\s+|PowerVR\s+)[^,\n]+/i);
+        if (m) gpuName = m[0].trim();
       }
     }
     if (!gpuName) return;
 
-    const archMatch = raw.match(/\b(Valhall|Bifrost|Utgard)\b/i);
+    const archMatch = (gpuName + ' ' + glVersion).match(/\b(Valhall|Bifrost|Utgard)\b/i);
     const gpuArch = archMatch ? archMatch[1][0].toUpperCase() + archMatch[1].slice(1).toLowerCase() : '';
 
     els.gpuBrandName.textContent = gpuName;
@@ -290,42 +290,49 @@
 
 
 
+  let homeRefreshing = false;
   async function refreshHomeLive() {
-    const [cllRaw, cbRaw, gedRaw] = await Promise.all([
-      readFile(CPU_POLICY0 + '/scaling_cur_freq'),
-      readFile(CPU_POLICY6 + '/scaling_cur_freq'),
-      readFile(GPU_CUR_FREQ),
-    ]);
+    if (homeRefreshing) return;
+    homeRefreshing = true;
+    try {
+      const needOpp = Object.keys(gpuOppMap).length === 0;
+      const paths = [
+        CPU_POLICY0 + '/scaling_cur_freq',
+        CPU_POLICY6 + '/scaling_cur_freq',
+        GPU_CUR_FREQ,
+      ];
+      if (needOpp) paths.push(GPU_WORKING_OPP);
+      const [cllRaw, cbRaw, gedRaw, oppRaw] = await readBatch(paths);
+      if (needOpp && oppRaw) gpuOppMap = parseGpuOppTable(oppRaw);
 
-    homeEls.cpuLL.textContent = (cllRaw && Number(cllRaw) > 0) ? Math.round(khzToMhz(Number(cllRaw))) + ' MHz' : '—';
-    homeEls.cpuB.textContent = (cbRaw && Number(cbRaw) > 0) ? Math.round(khzToMhz(Number(cbRaw))) + ' MHz' : '—';
+      const cllText = (cllRaw && Number(cllRaw) > 0) ? Math.round(khzToMhz(Number(cllRaw))) + ' MHz' : '—';
+      const cbText = (cbRaw && Number(cbRaw) > 0) ? Math.round(khzToMhz(Number(cbRaw))) + ' MHz' : '—';
+      if (homeEls.cpuLL.textContent !== cllText) homeEls.cpuLL.textContent = cllText;
+      if (homeEls.cpuB.textContent !== cbText) homeEls.cpuB.textContent = cbText;
 
-    let gpuFreqText = '—';
-    let gpuVoltText = '—';
-    if (gedRaw) {
-
-
-
-      const parts = gedRaw.trim().split(/\s+/);
-      if (parts.length >= 2) {
-        const idx = parseInt(parts[0]);
-        const freqKhz = parseInt(parts[1]);
-        if (!isNaN(freqKhz) && freqKhz > 0) gpuFreqText = Math.round(khzToMhz(freqKhz)) + ' MHz';
-        if (!isNaN(idx)) {
-          if (Object.keys(gpuOppMap).length === 0) {
-            gpuOppMap = parseGpuOppTable(await readFile(GPU_WORKING_OPP));
+      let gpuFreqText = '—';
+      let gpuVoltText = '—';
+      if (gedRaw) {
+        const parts = gedRaw.trim().split(/\s+/);
+        if (parts.length >= 2) {
+          const idx = parseInt(parts[0]);
+          const freqKhz = parseInt(parts[1]);
+          if (!isNaN(freqKhz) && freqKhz > 0) gpuFreqText = Math.round(khzToMhz(freqKhz)) + ' MHz';
+          if (!isNaN(idx)) {
+            const opp = gpuOppMap[idx];
+            if (opp) gpuVoltText = opp.volt.toFixed(2) + ' mV';
           }
-          const opp = gpuOppMap[idx];
-          if (opp) gpuVoltText = opp.volt.toFixed(2) + ' mV';
         }
       }
+      if (homeEls.gpuFreq.textContent !== gpuFreqText) homeEls.gpuFreq.textContent = gpuFreqText;
+      if (homeEls.gpuVolt.textContent !== gpuVoltText) homeEls.gpuVolt.textContent = gpuVoltText;
+    } finally {
+      homeRefreshing = false;
     }
-    homeEls.gpuFreq.textContent = gpuFreqText;
-    homeEls.gpuVolt.textContent = gpuVoltText;
   }
 
   let homeRefreshTimer = null;
-  const HOME_REFRESH_MS = 2500;
+  const HOME_REFRESH_MS = 3500;
   function startHomeRefresh() {
     refreshHomeLive();
     if (homeRefreshTimer) return;
@@ -929,23 +936,23 @@
         cpuLittleFreqList, cpuBigFreqList,
         cpuLittleMinVal, cpuLittleMaxVal, cpuBigMinVal, cpuBigMaxVal,
         ocLL, ocB,
-      ] = await Promise.all([
-        readFile(GPU_WORKING_OPP),
-        readFile(GPU_POWER_POLICY),
-        readFile(GPU_BOOST),
-        readFile(GPU_UPBOUND),
-        readFile(CPU_POLICY0 + '/scaling_available_governors'),
-        readFile(CPU_POLICY6 + '/scaling_available_governors'),
-        readFile(CPU_POLICY0 + '/scaling_governor'),
-        readFile(CPU_POLICY6 + '/scaling_governor'),
-        readFile(CPU_POLICY0 + '/scaling_available_frequencies'),
-        readFile(CPU_POLICY6 + '/scaling_available_frequencies'),
-        readFile(CPU_POLICY0 + '/scaling_min_freq'),
-        readFile(CPU_POLICY0 + '/scaling_max_freq'),
-        readFile(CPU_POLICY6 + '/scaling_min_freq'),
-        readFile(CPU_POLICY6 + '/scaling_max_freq'),
-        readParam('cpu_ll_target_khz'),
-        readParam('cpu_b_target_khz'),
+      ] = await readBatch([
+        GPU_WORKING_OPP,
+        GPU_POWER_POLICY,
+        GPU_BOOST,
+        GPU_UPBOUND,
+        CPU_POLICY0 + '/scaling_available_governors',
+        CPU_POLICY6 + '/scaling_available_governors',
+        CPU_POLICY0 + '/scaling_governor',
+        CPU_POLICY6 + '/scaling_governor',
+        CPU_POLICY0 + '/scaling_available_frequencies',
+        CPU_POLICY6 + '/scaling_available_frequencies',
+        CPU_POLICY0 + '/scaling_min_freq',
+        CPU_POLICY0 + '/scaling_max_freq',
+        CPU_POLICY6 + '/scaling_min_freq',
+        CPU_POLICY6 + '/scaling_max_freq',
+        `${PARAMS}/cpu_ll_target_khz`,
+        `${PARAMS}/cpu_b_target_khz`,
       ]);
 
       if (refreshToken !== undefined && refreshToken !== controlsRefreshToken) return;
@@ -1127,7 +1134,7 @@
     const loaded = await moduleLoaded();
     if (!loaded) {
       els.statusDot.className = 'status-dot bad';
-      els.statusText.textContent = 'overclock_mt6789 not loaded';
+      els.statusText.textContent = 'rock_oc_mt6789 not loaded';
       [els.gpuApplyBtn, els.gpuRestoreBtn, els.cpuApplyBtn, els.cpuRestoreBtn].forEach(b => b.disabled = true);
       return;
     }
@@ -1137,14 +1144,14 @@
 
     await deriveStockFloors();
 
-    const [gFreq, gVolt, gVsram, gResult, cLL, cB, cResult] = await Promise.all([
-      readParam('gpu_target_freq'),
-      readParam('gpu_target_volt'),
-      readParam('gpu_target_vsram'),
-      readParam('gpu_oc_result'),
-      readParam('cpu_ll_target_khz'),
-      readParam('cpu_b_target_khz'),
-      readParam('cpu_oc_result'),
+    const [gFreq, gVolt, gVsram, gResult, cLL, cB, cResult] = await readBatch([
+      `${PARAMS}/gpu_target_freq`,
+      `${PARAMS}/gpu_target_volt`,
+      `${PARAMS}/gpu_target_vsram`,
+      `${PARAMS}/gpu_oc_result`,
+      `${PARAMS}/cpu_ll_target_khz`,
+      `${PARAMS}/cpu_b_target_khz`,
+      `${PARAMS}/cpu_oc_result`,
     ]);
 
 
