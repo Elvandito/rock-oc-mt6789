@@ -1,7 +1,7 @@
 id=rock_oc_mt6789
-name=Rock OC MT6789
-version=v1.2.0
-versionCode=3
+name=Rock OC MT6789 (3.2GHz Edition)
+version=v1.2.0-3.2ghz
+versionCode=4
 author=Rock OC Team
-description=Standalone Helio G99 (MT6789) CPU/GPU overclock — transactional, thermal-guarded, event-driven. Project mandiri, no dependency. Safety-cap 60% + hard 3.2GHz, auto-revert, debugfs.
+description=Standalone Helio G99 (MT6789) CPU/GPU overclock — 3.2GHz Edition with >2.6GHz safety warning popup, transactional, thermal-guarded, event-driven. Safety-cap 60% + hard 3.2GHz, auto-revert, debugfs.
 updateJson=

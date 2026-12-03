@@ -381,11 +381,12 @@
   // never fall back to a made-up number -- if detection fails, the
   // corresponding OC section gets disabled with an explicit error instead
   // of silently trusting a guess that might not match this specific unit.
+  const CPU_WARN_MHZ = 2600;
   const CAPS = {
     gpuFreq: { min: null, max: 1750 },
     gpuVolt: { min: null, max: 1000 },
-    cpuLL:   { min: null, max: 2600 },
-    cpuB:    { min: null, max: 2600 },
+    cpuLL:   { min: null, max: 3200 },
+    cpuB:    { min: null, max: 3200 },
   };
 
 
@@ -603,6 +604,71 @@
   wirePair('cpuLL', els.cpuLLSlider, els.cpuLL, els.cpuLLOut);
   wirePair('cpuB', els.cpuBSlider, els.cpuB, els.cpuBOut);
 
+  let highFreqWarnAck = false;
+  let highFreqWarnOpen = false;
+  function showHighFreqWarning({ title, msg, cancelLabel, confirmLabel }) {
+    const overlay = document.getElementById('ocWarnOverlay');
+    const backdrop = document.getElementById('ocWarnBackdrop');
+    const titleEl = document.getElementById('ocWarnTitle');
+    const msgEl = document.getElementById('ocWarnMsg');
+    const cancelBtn = document.getElementById('ocWarnCancel');
+    const confirmBtn = document.getElementById('ocWarnConfirm');
+    if (!overlay || !cancelBtn || !confirmBtn) return Promise.resolve(true);
+    if (highFreqWarnOpen) return Promise.resolve(false);
+    highFreqWarnOpen = true;
+    titleEl.textContent = title || 'FREQUENCY > 2.6 GHz';
+    msgEl.textContent = msg;
+    cancelBtn.textContent = cancelLabel || 'CLAMP 2600 MHz';
+    confirmBtn.textContent = confirmLabel || 'CONTINUE';
+    overlay.hidden = false;
+    return new Promise((resolve) => {
+      const finish = (ok) => {
+        overlay.hidden = true;
+        highFreqWarnOpen = false;
+        cancelBtn.removeEventListener('click', onCancel);
+        backdrop.removeEventListener('click', onCancel);
+        confirmBtn.removeEventListener('click', onConfirm);
+        resolve(ok);
+      };
+      const onCancel = () => finish(false);
+      const onConfirm = () => finish(true);
+      cancelBtn.addEventListener('click', onCancel);
+      backdrop.addEventListener('click', onCancel);
+      confirmBtn.addEventListener('click', onConfirm);
+    });
+  }
+
+  function wireHighFreqGuard(key, label, sliderEl, numberEl, outEl) {
+    const check = async () => {
+      const v = Number(numberEl.value);
+      if (v <= CPU_WARN_MHZ) {
+        if (Number(els.cpuLL.value) <= CPU_WARN_MHZ && Number(els.cpuB.value) <= CPU_WARN_MHZ) {
+          highFreqWarnAck = false;
+        }
+        return;
+      }
+      if (highFreqWarnAck) return;
+      const ok = await showHighFreqWarning({
+        title: `${label} > 2.6 GHz (${v} MHz)`,
+        msg: `You set ${label} to ${v} MHz (above 2600 MHz safe threshold).\n\nHigh clocks increase heat, power draw, and risk random reboot/instability depending on silicon bin.\nKernel thermal guard, +60% stock cap, and 3.2 GHz hard cap remain active.`,
+        cancelLabel: 'CLAMP 2600 MHz',
+        confirmLabel: 'I UNDERSTAND',
+      });
+      if (ok) {
+        highFreqWarnAck = true;
+      } else {
+        sliderEl.value = CPU_WARN_MHZ;
+        numberEl.value = CPU_WARN_MHZ;
+        outEl.textContent = String(CPU_WARN_MHZ);
+        updateSliderFill(key, sliderEl);
+      }
+    };
+    sliderEl.addEventListener('change', check);
+    numberEl.addEventListener('change', check);
+  }
+  wireHighFreqGuard('cpuLL', 'LITTLE CLUSTER', els.cpuLLSlider, els.cpuLL, els.cpuLLOut);
+  wireHighFreqGuard('cpuB', 'BIG CLUSTER', els.cpuBSlider, els.cpuB, els.cpuBOut);
+
   const mhzToKhz = (mhz) => Math.round(Number(mhz) * 1000);
   const khzToMhz = (khz) => Number(khz) / 1000;
   const mvToRaw = (mv) => Math.round(Number(mv) * 100);
@@ -610,15 +676,15 @@
 
   function classifyResult(text) {
     if (!text) return null;
-    if (/^OK/i.test(text)) return 'ok';
-    if (/^FAIL/i.test(text)) return 'fail';
+    if (/^OK\b|"status"\s*:\s*"OK"/i.test(text)) return 'ok';
+    if (/^FAIL\b|"status"\s*:\s*"FAIL"/i.test(text)) return 'fail';
     return null;
   }
 
   function parseCpuResult(text) {
     if (!text) return null;
-    const llMatch = text.match(/LL(?:_idx\d+)?=(\d+)KHz/i);
-    const bMatch = text.match(/b(?:_idx\d+)?=(\d+)KHz/i);
+    const llMatch = text.match(/LL(?:_idx\d+)?=(\d+)(?:KHz)?/i);
+    const bMatch = text.match(/\bb(?:_idx\d+)?=(\d+)(?:KHz)?/i);
     if (llMatch && bMatch) {
       return { ll: khzToMhz(parseInt(llMatch[1])), b: khzToMhz(parseInt(bMatch[1])) };
     }
@@ -708,10 +774,26 @@
   }
 
   async function applyCpu() {
+    const llMhz = Number(els.cpuLL.value);
+    const bMhz = Number(els.cpuB.value);
+    if (llMhz > CPU_WARN_MHZ || bMhz > CPU_WARN_MHZ) {
+      const ok = await showHighFreqWarning({
+        title: 'CONFIRM APPLY > 2.6 GHz',
+        msg: `Applying extreme CPU clocks:\n• LITTLE: ${llMhz} MHz\n• BIG: ${bMhz} MHz\n\nRuntime ceiling will be raised up to 3.2 GHz (thermal guard + +60% stock cap stay active). Proceed?`,
+        cancelLabel: 'CANCEL',
+        confirmLabel: 'APPLY OC',
+      });
+      if (!ok) return;
+      highFreqWarnAck = true;
+    }
     els.cpuApplyBtn.disabled = true;
     try {
-      await writeParam('cpu_ll_target_khz', mhzToKhz(els.cpuLL.value));
-      await writeParam('cpu_b_target_khz', mhzToKhz(els.cpuB.value));
+      const llKhz = mhzToKhz(llMhz);
+      const bKhz = mhzToKhz(bMhz);
+      const reqCeiling = Math.min(3200000, Math.max(2600000, llKhz, bKhz));
+      await writeParam('cpu_oc_ceiling_khz', reqCeiling);
+      await writeParam('cpu_ll_target_khz', llKhz);
+      await writeParam('cpu_b_target_khz', bKhz);
       await writeParam('cpu_oc_apply', 1);
       await refreshCpuStats();
       const result = await readParam('cpu_oc_result');

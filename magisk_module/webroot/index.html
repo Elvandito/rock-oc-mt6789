@@ -155,10 +155,10 @@
                 <label for="cpuLL">LITTLE CLUSTER</label>
                 <span class="field-val"><span id="cpuLLOut">2000</span> MHz</span>
               </div>
-              <input type="range" id="cpuLLSlider" min="2000" max="2600" step="10" value="2000" />
+              <input type="range" id="cpuLLSlider" min="2000" max="3200" step="10" value="2000" />
               <div class="field-row">
-                <input type="number" id="cpuLL" min="2000" max="2600" step="10" value="2000" />
-                <span class="unit" id="cpuLLRange">2000–2600 MHz</span>
+                <input type="number" id="cpuLL" min="2000" max="3200" step="10" value="2000" />
+                <span class="unit" id="cpuLLRange">2000–3200 MHz</span>
               </div>
             </div>
             <div class="field">
@@ -166,10 +166,10 @@
                 <label for="cpuB">BIG CLUSTER</label>
                 <span class="field-val"><span id="cpuBOut">2200</span> MHz</span>
               </div>
-              <input type="range" id="cpuBSlider" min="2200" max="2600" step="10" value="2200" />
+              <input type="range" id="cpuBSlider" min="2200" max="3200" step="10" value="2200" />
               <div class="field-row">
-                <input type="number" id="cpuB" min="2200" max="2600" step="10" value="2200" />
-                <span class="unit" id="cpuBRange">2200–2600 MHz</span>
+                <input type="number" id="cpuB" min="2200" max="3200" step="10" value="2200" />
+                <span class="unit" id="cpuBRange">2200–3200 MHz</span>
               </div>
             </div>
           </div>
@@ -376,36 +376,21 @@
   </div>
 </div>
 
-<script>
-// shim: keep backend (app.js) untouched but redirect legacy sysfs path to rock_oc_mt6789
-// app.js hardcodes /sys/module/overclock_mt6789 — new module is rock_oc_mt6789
-// this wrapper translates every ksu.exec cmd string so UI works without editing app.js
-(function(){
-  var ROCK='/sys/module/rock_oc_mt6789', LEG='/sys/module/overclock_mt6789';
-  var BASE_ROCK='/data/adb/modules/rock_oc_mt6789', BASE_LEG='/data/adb/modules/mt6789';
-  function wrap(orig){
-    return function(cmd,a,b){
-      if(typeof cmd==='string'){
-        // translate legacy -> rock
-        if(cmd.indexOf(LEG)!==-1) cmd=cmd.split(LEG).join(ROCK);
-        if(cmd.indexOf(BASE_LEG)!==-1) cmd=cmd.split(BASE_LEG).join(BASE_ROCK);
-        // moduleLoaded check: "test -d /sys/module/overclock_mt6789" -> also allow rock
-        // after translation it already becomes rock, so detection works
-      }
-      return orig.call(this, cmd,a,b);
-    };
-  }
-  function patch(){
-    if(window.ksu && window.ksu.exec && !window.ksu.exec.__shim){
-      var o=window.ksu.exec.bind(window.ksu); var w=wrap(o); w.__shim=true; window.ksu.exec=w;
-    }
-    if(window.exec && !window.exec.__shim && typeof window.exec==='function'){
-      try{ var o2=window.exec.bind(window); var w2=wrap(o2); w2.__shim=true; window.exec=w2; }catch(e){}
-    }
-  }
-  patch(); setInterval(patch, 400);
-})();
-</script>
+<div class="warn-overlay" id="ocWarnOverlay" hidden>
+  <div class="warn-backdrop" id="ocWarnBackdrop"></div>
+  <div class="warn-dialog" role="alertdialog" aria-modal="true" aria-labelledby="ocWarnTitle">
+    <div class="warn-head">
+      <span class="warn-badge">SAFETY WARNING</span>
+      <span class="warn-title" id="ocWarnTitle">FREQUENCY &gt; 2.6 GHz</span>
+    </div>
+    <div class="warn-body" id="ocWarnMsg"></div>
+    <div class="warn-actions">
+      <button type="button" class="btn btn-ghost" id="ocWarnCancel">CLAMP 2600 MHz</button>
+      <button type="button" class="btn btn-danger" id="ocWarnConfirm">CONTINUE</button>
+    </div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 <script>
 (() => {
