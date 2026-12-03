@@ -12,7 +12,6 @@ EXTRA_CFLAGS := \
 	-O2 \
 	--target=aarch64-linux-gnu \
 	-fno-sanitize=shadow-call-stack \
-	-DPR_FMT='"rock_oc_mt6789: "' \
 	-Wno-unused-parameter \
 	-Wno-unused-variable \
 	-Wno-unused-function \
